@@ -1,21 +1,25 @@
 name: Python tests
+
 on:
   push:
     branches:
-      - feature/isa-dual-market-free-paper
-      - feature/isa-50usd-paper-account-hardening
       - feature/autonomous-trading-agent
+      - "chore/**"
   pull_request:
     branches:
-      - feature/widowmaker-bolt-integration
       - feature/autonomous-trading-agent
-      - feature/isa-50usd-paper-account-hardening
-      - main
+
 permissions:
   contents: read
+
+concurrency:
+  group: isa-paper-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -26,6 +30,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+      - name: Verify dependency consistency
+        run: python -m pip check
+      - name: Compile application and test sources
+        run: python -m compileall -q src dashboard scripts tests
       - name: Run test suite
         env:
           ISA_GEMINI_FREE_TIER_CONFIRMED: "false"
