@@ -9,6 +9,7 @@ from typing import Dict, List, Optional
 from .config import settings, LOG_DIR
 from .db import get_db
 from .exchange.binance import get_market_data
+from .exchange.base import candle_close_age_seconds, filter_completed_candles
 from .exchange.forex import YahooForexMarketData
 from .exchange.paper import PaperBroker
 from .llm import llm_client
@@ -104,16 +105,18 @@ class TradingAgent:
         return prices
 
     def _process_symbol(self, market, raw_symbol: str, portfolio_symbol: str, prices: Dict[str, float]) -> None:
-        candles = market.get_klines(raw_symbol, settings.runtime.timeframe, 300)
-        if len(candles) < 30:
-            raise ValueError(f"insufficient candles for {portfolio_symbol}")
+        raw_candles = market.get_klines(raw_symbol, settings.runtime.timeframe, 300)
         interval_seconds = {"1m": 60, "5m": 300, "15m": 900, "30m": 1800,
                             "1h": 3600, "4h": 14400, "1d": 86400}.get(settings.runtime.timeframe)
         if interval_seconds is None:
             raise ValueError(f"unsupported timeframe: {settings.runtime.timeframe}")
-        candle_age = time.time() - (candles[-1].ts / 1000.0)
-        if candle_age > interval_seconds * 2:
-            raise ValueError(f"stale market candles for {portfolio_symbol}")
+        now_ms = int(time.time() * 1000)
+        candles = filter_completed_candles(raw_candles, interval_seconds, now_ms)
+        if len(candles) < 30:
+            raise ValueError(f"insufficient completed candles for {portfolio_symbol}")
+        candle_age = candle_close_age_seconds(candles[-1], interval_seconds, now_ms)
+        if candle_age > interval_seconds:
+            raise ValueError(f"stale completed market candles for {portfolio_symbol}")
         df = candles_to_df(candles)
         view = analyze(candles, portfolio_symbol)
         candidate = self.engine.generate(df)
