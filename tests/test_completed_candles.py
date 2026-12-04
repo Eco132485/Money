@@ -35,3 +35,10 @@ def test_old_completed_candle_is_stale_after_close_age_limit():
 
     assert age == 2 * 60 * 60 + 30 * 60
     assert age > 3600
+
+
+def test_filter_rejects_nonpositive_interval():
+    import pytest
+
+    with pytest.raises(ValueError, match="interval_seconds must be positive"):
+        filter_completed_candles([], 0, 1_000)
