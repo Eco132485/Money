@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import List, Optional
+import time
 
 
 @dataclass
@@ -45,3 +46,32 @@ class MarketDataProvider:
 
     def get_ticker(self, symbol: str) -> Ticker:
         raise NotImplementedError
+
+
+def filter_completed_candles(
+    candles: List[Candle], interval_seconds: int, now_ms: Optional[int] = None
+) -> List[Candle]:
+    """Return only fully closed candles, ordered oldest to newest.
+
+    Exchange adapters timestamp candles at their opening time. A candle is
+    complete only after its full interval has elapsed.
+    """
+    if interval_seconds <= 0:
+        raise ValueError("interval_seconds must be positive")
+    current_ms = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    interval_ms = interval_seconds * 1000
+    return sorted(
+        (candle for candle in candles if candle.ts + interval_ms <= current_ms),
+        key=lambda candle: candle.ts,
+    )
+
+
+def candle_close_age_seconds(
+    candle: Candle, interval_seconds: int, now_ms: Optional[int] = None
+) -> float:
+    """Measure candle freshness from its close time, not its open timestamp."""
+    if interval_seconds <= 0:
+        raise ValueError("interval_seconds must be positive")
+    current_ms = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    close_ms = candle.ts + interval_seconds * 1000
+    return (current_ms - close_ms) / 1000.0
