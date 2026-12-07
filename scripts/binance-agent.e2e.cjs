@@ -1,7 +1,7 @@
 const { chromium, devices, request } = require('../relion-source/node_modules/playwright');
 const assert = require('node:assert/strict');
 
-const BASE = process.env.VITE_API_BASE_URL;
+const BASE = process.env.BINANCE_API_BASE_URL || process.env.VITE_API_BASE_URL;
 const APP = 'http://localhost:4173';
 const REQUIRED_FRAMES = ['5m', '15m', '1h'];
 
@@ -70,7 +70,7 @@ async function browserSmoke(browser, name, options = {}) {
 
 (async () => {
   assert.ok(BASE, 'VITE_API_BASE_URL is required');
-  const api = await request.newContext({ timeout: 30000, extraHTTPHeaders: { Origin: 'http://localhost:4173' } });
+  const api = await request.newContext({ timeout: 30000, extraHTTPHeaders: { Origin: 'https://relion-relion-os.vercel.app' } });
   const checks = {};
 
   const statusResponse = await api.get(`${BASE}/api/binance/status`);
@@ -85,7 +85,7 @@ async function browserSmoke(browser, name, options = {}) {
   checks.api_status = 'PASS';
 
   const cors = statusResponse.headers()['access-control-allow-origin'];
-  assert.ok(cors === 'http://localhost:4173' || cors === '*', `CORS did not allow local Playwright origin: ${cors}`);
+  assert.ok(cors === 'https://relion-relion-os.vercel.app' || cors === '*', `CORS did not allow local Playwright origin: ${cors}`);
   checks.cors = 'PASS';
 
   const analysisResponse = await api.get(`${BASE}/api/binance/analyse?symbol=BTCUSDT`);
