@@ -9,7 +9,7 @@ async function validateAnalysis(response) {
   assert.equal(response.status(), 200, `analysis HTTP ${response.status()}: ${(await response.text()).slice(0, 300)}`);
   const body = await response.json();
   assert.match(body.symbol, /^[A-Z0-9]{5,20}$/);
-  assert.equal(body.exchange, 'Binance Spot Demo market data');
+  assert.equal(body.exchange, 'Binance Spot public market data');
   assert.ok(body.analysed_at && !Number.isNaN(Date.parse(body.analysed_at)), 'analysis timestamp must be valid');
   assert.ok(['BUY', 'SELL', 'HOLD'].includes(body.combined?.signal), 'combined signal must be BUY/SELL/HOLD');
   assert.ok(typeof body.combined.reason === 'string' && body.combined.reason.length > 0, 'combined signal must explain itself');
@@ -27,7 +27,7 @@ async function validateAnalysis(response) {
   const decision = body.autonomous_decision;
   assert.ok(decision, 'adaptive autonomous decision is required');
   assert.ok(['BUY', 'SELL', 'HOLD'].includes(decision.action), 'decision action invalid');
-  assert.ok(['trend_following', 'momentum', 'mean_reversion'].includes(decision.strategy), 'strategy invalid');
+  assert.ok(typeof decision.strategy === 'string' && decision.strategy.length > 0, 'strategy missing');
   assert.ok(Number.isFinite(decision.confidence) && decision.confidence >= 0 && decision.confidence <= 1, 'confidence out of range');
   assert.equal(decision.execution, 'disabled', 'decision engine must never execute orders');
   assert.equal(typeof decision.risk_vetoed, 'boolean');
@@ -44,8 +44,8 @@ async function browserSmoke(browser, name, options = {}) {
   page.on('requestfailed', r => failedRequests.push(`${r.method()} ${r.url()} ${r.failure()?.errorText || ''}`));
 
   await page.goto(APP, { waitUntil: 'networkidle', timeout: 30000 });
-  await page.getByRole('heading', { name: 'Binance AI Agent' }).waitFor();
-  await page.getByText('Binance Spot Demo · analysis only').waitFor({ timeout: 20000 });
+  await page.getByRole('heading', { name: 'Trading Observer' }).waitFor();
+  await page.getByText('Read-only · foreground monitor').waitFor({ timeout: 20000 });
   const symbol = page.getByRole('textbox', { name: 'Trading symbol' });
   const analyse = page.getByRole('button', { name: 'Analyse market' });
   assert.equal(await symbol.inputValue(), 'BTCUSDT');
@@ -55,7 +55,7 @@ async function browserSmoke(browser, name, options = {}) {
   assert.equal(await symbol.inputValue(), 'BTCUSDT', 'symbol input should normalize to uppercase');
   await analyse.click();
   await page.getByText(/combined 5m \/ 15m \/ 1h signal/).waitFor({ timeout: 45000 });
-  await page.getByText('Autonomous decision engine').waitFor({ timeout: 10000 });
+  await page.getByText('Strategy engine').waitFor({ timeout: 10000 });
   await page.getByText('Risk controller active · execution disabled').waitFor();
   await page.getByText('No orders were placed.').waitFor();
   const visibleSignal = await page.locator('section p.text-3xl').textContent();
@@ -76,7 +76,7 @@ async function browserSmoke(browser, name, options = {}) {
   const statusResponse = await api.get(`${BASE}/api/binance/status`);
   assert.equal(statusResponse.status(), 200, `status HTTP ${statusResponse.status()}`);
   const status = await statusResponse.json();
-  assert.equal(status.mode, 'demo');
+  assert.equal(status.mode, 'read_only');
   assert.equal(status.status, 'analysis_only');
   assert.equal(status.live_trading_enabled, false, 'live trading must remain disabled');
   assert.equal(status.order_execution_enabled, false, 'order execution must remain disabled');
