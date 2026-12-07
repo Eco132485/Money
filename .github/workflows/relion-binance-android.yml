@@ -72,6 +72,10 @@ jobs:
         working-directory: relion-source
         run: npm ci
 
+      - name: Type-check RELION web application
+        working-directory: relion-source
+        run: npm run typecheck
+
       - name: Install temporary Android and Playwright tooling
         working-directory: relion-source
         run: npm install --no-save --package-lock=false @capacitor/core@6.2.1 @capacitor/android@6.2.1 @capacitor/cli@6.2.1 playwright
