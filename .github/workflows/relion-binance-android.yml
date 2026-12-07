@@ -44,7 +44,7 @@ jobs:
       - name: Run decision-engine safety tests
         working-directory: relion-source
         run: |
-          python -m pip install --disable-pip-version-check pytest httpx
+          python -m pip install --disable-pip-version-check pytest httpx httpx
           python -m pytest backend/tests/test_decision_engine.py backend/tests/test_historical_data.py -q
 
       - name: Set up Node.js
