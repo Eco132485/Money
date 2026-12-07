@@ -24,6 +24,14 @@ async function validateAnalysis(response) {
     assert.ok(Array.isArray(data.reasons), `${frame} reasons missing`);
   }
   assert.match(body.note, /analysis only/i);
+  const decision = body.autonomous_decision;
+  assert.ok(decision, 'adaptive autonomous decision is required');
+  assert.ok(['BUY', 'SELL', 'HOLD'].includes(decision.action), 'decision action invalid');
+  assert.ok(['trend_following', 'momentum', 'mean_reversion'].includes(decision.strategy), 'strategy invalid');
+  assert.ok(Number.isFinite(decision.confidence) && decision.confidence >= 0 && decision.confidence <= 1, 'confidence out of range');
+  assert.equal(decision.execution, 'disabled', 'decision engine must never execute orders');
+  assert.equal(typeof decision.risk_vetoed, 'boolean');
+  assert.ok(Array.isArray(decision.reasons));
   return body;
 }
 
@@ -47,6 +55,8 @@ async function browserSmoke(browser, name, options = {}) {
   assert.equal(await symbol.inputValue(), 'BTCUSDT', 'symbol input should normalize to uppercase');
   await analyse.click();
   await page.getByText(/combined 5m \/ 15m \/ 1h signal/).waitFor({ timeout: 45000 });
+  await page.getByText('Autonomous decision engine').waitFor({ timeout: 10000 });
+  await page.getByText('Risk controller active · execution disabled').waitFor();
   await page.getByText('No orders were placed.').waitFor();
   const visibleSignal = await page.locator('section p.text-3xl').textContent();
   assert.ok(['BUY', 'SELL', 'HOLD'].includes(visibleSignal?.trim()), 'UI must show a valid signal');
