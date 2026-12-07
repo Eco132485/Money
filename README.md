@@ -19,7 +19,7 @@ A dual-market **Forex + crypto paper-trading application**. It includes an optio
 
 ## Markets
 
-- Crypto defaults: BTCUSDT and ETHUSDT using Kraken's free public read-only API.
+- Crypto defaults: BTCUSDT and ETHUSDT using Binance's free public read-only Spot API (no API key required for public market data).
 - Forex defaults: EURUSD and GBPUSD using Yahoo Finance's public chart endpoint. Quotes can be delayed, unavailable or rate-limited.
 - USDJPY is intentionally not enabled because the paper ledger is USD-denominated and non-USD quote-currency conversion is not implemented.
 - Crypto supports long-only spot paper positions. Forex supports long and unleveraged short paper positions.
