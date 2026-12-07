@@ -39,7 +39,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Eco132485/RELION
-          ref: feature/binance-android-apk-updater
+          ref: feature/binance-spot-ai-agent
           token: ${{ secrets.RELION_SOURCE_TOKEN }}
           path: relion-source
           persist-credentials: false
