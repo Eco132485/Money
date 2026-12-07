@@ -1,0 +1,91 @@
+name: Build RELION Binance Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_version:
+        description: "Version label for this test build"
+        required: true
+        default: "1.0.0"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relion-binance-android-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build debug APK from private RELION source
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout public build workflow repository
+        uses: actions/checkout@v4
+
+      - name: Checkout private RELION source
+        uses: actions/checkout@v4
+        with:
+          repository: Eco132485/RELION
+          ref: feature/binance-android-apk-updater
+          token: ${{ secrets.RELION_SOURCE_TOKEN }}
+          path: relion-source
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: relion-source/package-lock.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install locked web dependencies
+        working-directory: relion-source
+        run: npm ci
+
+      - name: Install temporary Capacitor build tooling
+        working-directory: relion-source
+        run: npm install --no-save --package-lock=false @capacitor/core@6.2.1 @capacitor/android@6.2.1 @capacitor/cli@6.2.1
+
+      - name: Build web application
+        working-directory: relion-source
+        env:
+          VITE_APP_VERSION: ${{ inputs.app_version }}
+          VITE_UPDATE_MANIFEST_URL: ""
+        run: npm run build
+
+      - name: Generate Android project
+        working-directory: relion-source
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Build debug APK
+        working-directory: relion-source/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Verify APK
+        working-directory: relion-source
+        run: |
+          test -s android/app/build/outputs/apk/debug/app-debug.apk
+          mkdir -p output
+          cp android/app/build/outputs/apk/debug/app-debug.apk output/RELION-Binance-Agent-debug.apk
+          sha256sum output/RELION-Binance-Agent-debug.apk | tee output/SHA256SUMS.txt
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RELION-Binance-Agent-debug-${{ inputs.app_version }}
+          path: relion-source/output/*
+          if-no-files-found: error
+          retention-days: 30
