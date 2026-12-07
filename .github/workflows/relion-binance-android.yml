@@ -6,7 +6,7 @@ on:
       app_version:
         description: "Version label for this test build"
         required: true
-        default: "1.0.0"
+        default: "1.0.1"
         type: string
 
 permissions:
@@ -55,12 +55,19 @@ jobs:
         working-directory: relion-source
         run: npm install --no-save --package-lock=false @capacitor/core@6.2.1 @capacitor/android@6.2.1 @capacitor/cli@6.2.1
 
-      - name: Build web application
+      - name: Build standalone Binance web application
         working-directory: relion-source
         env:
           VITE_APP_VERSION: ${{ inputs.app_version }}
           VITE_UPDATE_MANIFEST_URL: ""
+          VITE_BINANCE_STANDALONE: "true"
         run: npm run build
+
+      - name: Verify standalone web bundle
+        working-directory: relion-source
+        run: |
+          test -s dist/index.html
+          find dist/assets -type f -name '*.js' -size +1c | grep -q .
 
       - name: Generate Android project
         working-directory: relion-source
