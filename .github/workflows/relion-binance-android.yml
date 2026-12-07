@@ -6,7 +6,7 @@ on:
       app_version:
         description: "Version label for this test build"
         required: true
-        default: "1.0.4"
+        default: "1.0.5"
         type: string
 
 permissions:
@@ -45,7 +45,7 @@ jobs:
         working-directory: relion-source
         run: |
           python -m pip install --disable-pip-version-check pytest
-          python -m pytest backend/tests/test_decision_engine.py -q
+          python -m pytest backend/tests/test_decision_engine.py backend/tests/test_historical_data.py -q
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
