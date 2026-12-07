@@ -14,7 +14,7 @@ on:
       app_version:
         description: "Version label for this test build"
         required: true
-        default: "1.0.6"
+        default: "1.0.7"
         type: string
 
 permissions:
@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      BINANCE_API_BASE_URL: https://relion-langgraph-hz0fa7x21-relion-os.vercel.app
+      BINANCE_API_BASE_URL: https://relion-binance-api-bridge.eco132485.workers.dev
     steps:
       - name: Checkout public build workflow repository
         uses: actions/checkout@v4
@@ -83,7 +83,7 @@ jobs:
       - name: Build standalone Binance web application
         working-directory: relion-source
         env:
-          VITE_APP_VERSION: ${{ inputs.app_version || '1.0.6' }}
+          VITE_APP_VERSION: ${{ inputs.app_version || '1.0.7' }}
           VITE_UPDATE_MANIFEST_URL: ""
           VITE_BINANCE_STANDALONE: "true"
           VITE_API_BASE_URL: ${{ env.BINANCE_API_BASE_URL }}
@@ -115,7 +115,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: RELION-Binance-Playwright-report-${{ inputs.app_version || '1.0.6' }}
+          name: RELION-Binance-Playwright-report-${{ inputs.app_version || '1.0.7' }}
           path: relion-source/test-results/playwright-report.json
           if-no-files-found: ignore
           retention-days: 14
@@ -143,7 +143,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: RELION-Binance-Agent-debug-${{ inputs.app_version || '1.0.6' }}
+          name: RELION-Binance-Agent-debug-${{ inputs.app_version || '1.0.7' }}
           path: relion-source/output/*
           if-no-files-found: error
           retention-days: 30
