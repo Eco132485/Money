@@ -1,6 +1,10 @@
 name: Build RELION Binance Android APK
 
 on:
+  schedule:
+    - cron: "0 2 * * *"
+  repository_dispatch:
+    types: [relion-source-updated]
   workflow_dispatch:
     inputs:
       app_version:
@@ -21,6 +25,8 @@ jobs:
     name: Build debug APK from private RELION source
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      APP_VERSION: ${{ inputs.app_version || '1.0.0' }}
     steps:
       - name: Checkout public build workflow repository
         uses: actions/checkout@v4
@@ -58,7 +64,7 @@ jobs:
       - name: Build web application
         working-directory: relion-source
         env:
-          VITE_APP_VERSION: ${{ inputs.app_version }}
+          VITE_APP_VERSION: ${{ env.APP_VERSION }}
           VITE_UPDATE_MANIFEST_URL: ""
         run: npm run build
 
@@ -85,7 +91,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: RELION-Binance-Agent-debug-${{ inputs.app_version }}
+          name: RELION-Binance-Agent-debug-${{ env.APP_VERSION }}
           path: relion-source/output/*
           if-no-files-found: error
           retention-days: 30
