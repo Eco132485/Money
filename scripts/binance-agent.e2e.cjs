@@ -1,4 +1,4 @@
-const { chromium, request } = require('playwright');
+const { chromium, request } = require('../relion-source/node_modules/playwright');
 
 (async () => {
   const base = process.env.VITE_API_BASE_URL;
