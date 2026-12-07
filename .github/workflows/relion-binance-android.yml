@@ -6,7 +6,7 @@ on:
       app_version:
         description: "Version label for this test build"
         required: true
-        default: "1.0.1"
+        default: "1.0.2"
         type: string
 
 permissions:
@@ -18,9 +18,11 @@ concurrency:
 
 jobs:
   build:
-    name: Build debug APK from private RELION source
+    name: Playwright test and build debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    env:
+      BINANCE_API_BASE_URL: https://relion-langgraph-api-git-feature-binance-spot-c896d7-relion-os.vercel.app
     steps:
       - name: Checkout public build workflow repository
         uses: actions/checkout@v4
@@ -51,9 +53,13 @@ jobs:
         working-directory: relion-source
         run: npm ci
 
-      - name: Install temporary Capacitor build tooling
+      - name: Install temporary Android and Playwright tooling
         working-directory: relion-source
-        run: npm install --no-save --package-lock=false @capacitor/core@6.2.1 @capacitor/android@6.2.1 @capacitor/cli@6.2.1
+        run: npm install --no-save --package-lock=false @capacitor/core@6.2.1 @capacitor/android@6.2.1 @capacitor/cli@6.2.1 playwright
+
+      - name: Install Playwright Chromium
+        working-directory: relion-source
+        run: npx playwright install --with-deps chromium
 
       - name: Build standalone Binance web application
         working-directory: relion-source
@@ -61,6 +67,7 @@ jobs:
           VITE_APP_VERSION: ${{ inputs.app_version }}
           VITE_UPDATE_MANIFEST_URL: ""
           VITE_BINANCE_STANDALONE: "true"
+          VITE_API_BASE_URL: ${{ env.BINANCE_API_BASE_URL }}
         run: npm run build
 
       - name: Verify standalone web bundle
@@ -68,6 +75,19 @@ jobs:
         run: |
           test -s dist/index.html
           find dist/assets -type f -name '*.js' -size +1c | grep -q .
+
+      - name: Run Playwright browser and API tests
+        working-directory: relion-source
+        env:
+          VITE_API_BASE_URL: ${{ env.BINANCE_API_BASE_URL }}
+        run: |
+          npx vite preview --host 0.0.0.0 --port 4173 > /tmp/relion-vite-preview.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://localhost:4173/ > /dev/null; then break; fi
+            sleep 2
+          done
+          curl --fail --silent http://localhost:4173/ > /dev/null
+          node ../scripts/binance-agent.e2e.cjs
 
       - name: Generate Android project
         working-directory: relion-source
