@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      BINANCE_API_BASE_URL: https://relion-langgraph-api-git-feature-binance-spot-c896d7-relion-os.vercel.app
+      BINANCE_API_BASE_URL: https://relion-langgraph-hz0fa7x21-relion-os.vercel.app
     steps:
       - name: Checkout public build workflow repository
         uses: actions/checkout@v4
