@@ -1,12 +1,20 @@
 name: Build RELION Binance Android APK
 
 on:
+  push:
+    branches:
+      - feature/autonomous-trading-agent
+    paths:
+      - '.github/workflows/relion-binance-android.yml'
+      - 'scripts/binance-agent.e2e.cjs'
+      - 'src/trading_agent/config.py'
+      - 'src/trading_agent/exchange/binance.py'
   workflow_dispatch:
     inputs:
       app_version:
         description: "Version label for this test build"
         required: true
-        default: "1.0.5"
+        default: "1.0.6"
         type: string
 
 permissions:
@@ -75,7 +83,7 @@ jobs:
       - name: Build standalone Binance web application
         working-directory: relion-source
         env:
-          VITE_APP_VERSION: ${{ inputs.app_version }}
+          VITE_APP_VERSION: ${{ inputs.app_version || '1.0.6' }}
           VITE_UPDATE_MANIFEST_URL: ""
           VITE_BINANCE_STANDALONE: "true"
           VITE_API_BASE_URL: ${{ env.BINANCE_API_BASE_URL }}
@@ -90,9 +98,11 @@ jobs:
       - name: Run Playwright browser and API tests
         working-directory: relion-source
         env:
-          VITE_API_BASE_URL: ${{ env.BINANCE_API_BASE_URL }}
+          BINANCE_API_BASE_URL: ${{ env.BINANCE_API_BASE_URL }}
+          VITE_API_BASE_URL: ""
+          VITE_BINANCE_STANDALONE: "true"
         run: |
-          npx vite preview --host 0.0.0.0 --port 4173 > /tmp/relion-vite-preview.log 2>&1 &
+          npx vite --host 0.0.0.0 --port 4173 > /tmp/relion-vite-dev.log 2>&1 &
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://localhost:4173/ > /dev/null; then break; fi
             sleep 2
@@ -105,7 +115,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: RELION-Binance-Playwright-report-${{ inputs.app_version }}
+          name: RELION-Binance-Playwright-report-${{ inputs.app_version || '1.0.6' }}
           path: relion-source/test-results/playwright-report.json
           if-no-files-found: ignore
           retention-days: 14
@@ -133,7 +143,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: RELION-Binance-Agent-debug-${{ inputs.app_version }}
+          name: RELION-Binance-Agent-debug-${{ inputs.app_version || '1.0.6' }}
           path: relion-source/output/*
           if-no-files-found: error
           retention-days: 30
