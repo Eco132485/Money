@@ -147,3 +147,5 @@ jobs:
           path: relion-source/output/*
           if-no-files-found: error
           retention-days: 30
+
+# Temporary RELION APK runner: rebuild trigger for the latest private RELION source.
