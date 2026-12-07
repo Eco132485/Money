@@ -90,8 +90,10 @@ async function browserSmoke(browser, name, options = {}) {
   try {
     checks.desktop = await browserSmoke(browser, 'desktop', { viewport: { width: 1365, height: 900 } });
     checks.mobile = await browserSmoke(browser, 'android-sized-mobile', {
-      ...devices['Pixel 7'],
-      defaultBrowserType: undefined
+      viewport: { width: 412, height: 915 },
+      deviceScaleFactor: 2.625,
+      isMobile: true,
+      hasTouch: true
     });
   } finally {
     await browser.close();
