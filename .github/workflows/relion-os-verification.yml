@@ -116,8 +116,8 @@ jobs:
           {
             echo "## RELION OS verification"
             echo
-            echo "- Source ref: `$SOURCE_REF`"
-            echo "- Source commit: `${RELION_VERIFIED_SHA:-not checked out}`"
+            echo "- Source ref: $SOURCE_REF"
+            echo "- Source commit: ${RELION_VERIFIED_SHA:-not checked out}"
             echo "- Web type-check, production build and orchestrator tests are reported in the job steps above."
             echo "- Private source was checked out only for this job; no source bundle or build artifact is uploaded."
           } >> "$GITHUB_STEP_SUMMARY"
