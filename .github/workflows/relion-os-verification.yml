@@ -1,0 +1,123 @@
+name: RELION OS Private Source Verification
+
+on:
+  push:
+    branches:
+      - feature/autonomous-trading-agent
+    paths:
+      - "relion-verification/target.json"
+  workflow_dispatch:
+    inputs:
+      relion_ref:
+        description: "RELION branch or commit to verify"
+        required: false
+        default: "feature/intelligence-expansion"
+        type: string
+      relion_sha:
+        description: "Optional exact commit SHA (takes precedence over branch)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relion-os-private-source-verification
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Type-check, build and test private RELION source
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout public verification runner
+        uses: actions/checkout@v4
+
+      - name: Resolve requested RELION source ref
+        id: target
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_REF: ${{ inputs.relion_ref }}
+          INPUT_SHA: ${{ inputs.relion_sha }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            REF="$INPUT_SHA"
+            if [ -z "$REF" ]; then REF="$INPUT_REF"; fi
+            if [ -z "$REF" ]; then REF="feature/intelligence-expansion"; fi
+            EXPECTED_SHA="$INPUT_SHA"
+          else
+            REF="$(jq -r '.ref' relion-verification/target.json)"
+            EXPECTED_SHA="$(jq -r '.expectedSha' relion-verification/target.json)"
+          fi
+          if [ -z "$REF" ] || [ "$REF" = "null" ]; then
+            echo "No RELION ref was supplied." >&2
+            exit 1
+          fi
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "expected_sha=$EXPECTED_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout private RELION source (read-only)
+        uses: actions/checkout@v4
+        with:
+          repository: Eco132485/RELION
+          ref: ${{ steps.target.outputs.ref }}
+          token: ${{ secrets.RELION_SOURCE_TOKEN }}
+          path: relion-source
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Verify exact source commit
+        working-directory: relion-source
+        env:
+          EXPECTED_SHA: ${{ steps.target.outputs.expected_sha }}
+        run: |
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          echo "RELION source commit: $ACTUAL_SHA"
+          if [ -n "$EXPECTED_SHA" ] && [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
+            echo "Checked out $ACTUAL_SHA but expected $EXPECTED_SHA." >&2
+            exit 1
+          fi
+          echo "RELION_VERIFIED_SHA=$ACTUAL_SHA" >> "$GITHUB_ENV"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: relion-source/package-lock.json
+
+      - name: Install locked web dependencies
+        working-directory: relion-source
+        run: npm ci --no-audit --no-fund
+
+      - name: Type-check RELION web application
+        working-directory: relion-source
+        run: npm run typecheck
+
+      - name: Build RELION web application
+        working-directory: relion-source
+        run: npm run build
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Run RELION orchestrator unit tests
+        working-directory: relion-source
+        run: deno test --allow-env --allow-net supabase/functions/relion-orchestrator/index.test.ts
+
+      - name: Record verification summary
+        if: always()
+        env:
+          SOURCE_REF: ${{ steps.target.outputs.ref }}
+        run: |
+          {
+            echo "## RELION OS verification"
+            echo
+            echo "- Source ref: `$SOURCE_REF`"
+            echo "- Source commit: `${RELION_VERIFIED_SHA:-not checked out}`"
+            echo "- Web type-check, production build and orchestrator tests are reported in the job steps above."
+            echo "- Private source was checked out only for this job; no source bundle or build artifact is uploaded."
+          } >> "$GITHUB_STEP_SUMMARY"
