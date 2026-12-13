@@ -72,7 +72,8 @@ class NotificationConfig:
 
 @dataclass
 class RuntimeConfig:
-    mode: str = "paper"
+    mode: str = os.getenv("TRADING_MODE", "paper").strip().lower()
+    execution_backend: str = os.getenv("EXECUTION_BACKEND", "local_paper").strip().lower()
     symbols: List[str] = field(default_factory=lambda: [
         s.strip().upper() for s in os.getenv("CRYPTO_SYMBOLS", os.getenv("SYMBOLS", "BTCUSDT,ETHUSDT")).split(",") if s.strip()
     ])
@@ -83,7 +84,7 @@ class RuntimeConfig:
     loop_interval_sec: int = _get_int("LOOP_INTERVAL_SEC", 60)
     # Owner-approved virtual starting capital. This never authorizes real-money use.
     initial_balance: float = 50.0
-    db_path: str = os.getenv("DB_PATH", str(DATA_DIR / "trading.db"))
+    db_path: str = os.getenv("DB_PATH", str(DATA_DIR / ("alpaca-paper.db" if os.getenv("EXECUTION_BACKEND", "local_paper").strip().lower() == "alpaca" else "trading.db")))
     log_level: str = os.getenv("LOG_LEVEL", "INFO")
     dashboard_host: str = os.getenv("DASHBOARD_HOST", "127.0.0.1")
     dashboard_port: int = _get_int("DASHBOARD_PORT", 8000)
@@ -98,3 +99,7 @@ class Settings:
     def to_dict(self) -> dict: return asdict(self)
 
 settings = Settings()
+if settings.runtime.mode != "paper":
+    raise RuntimeError("ISA supports paper mode only; live trading is permanently disabled.")
+if settings.runtime.execution_backend not in {"local_paper", "alpaca"}:
+    raise RuntimeError("EXECUTION_BACKEND must be local_paper or alpaca.")

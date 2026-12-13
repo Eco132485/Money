@@ -1,0 +1,66 @@
+name: ISA Alpaca paper cycle
+on:
+  schedule:
+    - cron: "11-59/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      bootstrap:
+        description: "First run only: read-only account validation and isolated state initialization"
+        required: false
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: isa-alpaca-paper-cycle
+  cancel-in-progress: false
+jobs:
+  alpaca-paper-cycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Restore isolated Alpaca paper state
+        id: state
+        uses: actions/cache/restore@v4
+        with:
+          path: data/alpaca-paper.db*
+          key: isa-alpaca-paper-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: isa-alpaca-paper-
+      - name: Fail closed if isolated state is missing
+        if: steps.state.outputs.cache-matched-key == '' && inputs.bootstrap != true
+        run: |
+          echo "::error::No saved Alpaca paper state. Run workflow_dispatch once with bootstrap=true; no account is reset."
+          exit 1
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Validate Alpaca paper account without trading (bootstrap)
+        if: inputs.bootstrap == true && steps.state.outputs.cache-matched-key == ''
+        env:
+          EXECUTION_BACKEND: alpaca
+          TRADING_MODE: paper
+          DB_PATH: data/alpaca-paper.db
+          ALPACA_PAPER_API_KEY: ${{ secrets.ALPACA_PAPER_API_KEY }}
+          ALPACA_PAPER_SECRET_KEY: ${{ secrets.ALPACA_PAPER_SECRET_KEY }}
+        run: python scripts/run_alpaca_paper.py --check-only
+      - name: Run one autonomous Alpaca paper cycle
+        if: steps.state.outputs.cache-matched-key != ''
+        env:
+          EXECUTION_BACKEND: alpaca
+          TRADING_MODE: paper
+          DB_PATH: data/alpaca-paper.db
+          ALPACA_PAPER_API_KEY: ${{ secrets.ALPACA_PAPER_API_KEY }}
+          ALPACA_PAPER_SECRET_KEY: ${{ secrets.ALPACA_PAPER_SECRET_KEY }}
+          ISA_GEMINI_API_KEY: ${{ secrets.ISA_GEMINI_API_KEY }}
+          ISA_GEMINI_FREE_TIER_CONFIRMED: ${{ secrets.ISA_GEMINI_FREE_TIER_CONFIRMED }}
+        run: python scripts/run_alpaca_paper.py --cycles 1
+      - name: Save isolated Alpaca paper state
+        if: success() && hashFiles('data/alpaca-paper.db') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: data/alpaca-paper.db*
+          key: isa-alpaca-paper-${{ github.run_id }}-${{ github.run_attempt }}

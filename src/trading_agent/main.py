@@ -12,6 +12,7 @@ from .exchange.binance import get_market_data
 from .exchange.base import candle_close_age_seconds, filter_completed_candles
 from .exchange.forex import YahooForexMarketData
 from .exchange.paper import PaperBroker
+from .exchange.alpaca_paper import AlpacaPaperBroker
 from .llm import llm_client
 from .ollama import ollama_reviewer
 from .kronos import kronos_forecaster
@@ -78,7 +79,8 @@ class TradingAgent:
         self.db = get_db()
         self.crypto_market = get_market_data()
         self.forex_market = YahooForexMarketData()
-        self.broker = PaperBroker(initial_balance=settings.runtime.initial_balance, state_store=self.db)
+        self.broker = (AlpacaPaperBroker() if settings.runtime.execution_backend == "alpaca" else
+                       PaperBroker(initial_balance=settings.runtime.initial_balance, state_store=self.db))
         self.risk = RiskManager()
         reconcile_paper_state(self.db, self.broker, self.risk)
         self.executor = TradeExecutor(self.broker, self.risk, self.db)
@@ -92,8 +94,9 @@ class TradingAgent:
     def _market_items(self):
         for symbol in settings.runtime.symbols:
             yield self.crypto_market, symbol, symbol
-        for symbol in settings.runtime.forex_symbols:
-            yield self.forex_market, symbol, f"FX:{symbol}"
+        if settings.runtime.execution_backend != "alpaca":
+            for symbol in settings.runtime.forex_symbols:
+                yield self.forex_market, symbol, f"FX:{symbol}"
 
     def _prices(self) -> Dict[str, float]:
         prices = {}
@@ -224,6 +227,8 @@ class TradingAgent:
     def run_cycle(self) -> None:
         self.cycle += 1
         # Manage exits first, using one shared fresh quote snapshot.
+        if hasattr(self.broker, "refresh"):
+            self.broker.refresh()
         prices = self._prices()
         self.executor.manage_exits(prices)
 
@@ -234,6 +239,8 @@ class TradingAgent:
                 log.exception("error processing %s: %s", portfolio_symbol, exc)
                 self.db.log("ERROR", "agent", f"{portfolio_symbol}: {type(exc).__name__}")
 
+        if hasattr(self.broker, "refresh"):
+            self.broker.refresh()
         prices = self._prices()
         equity = self.broker.equity(prices)
         exposure = self.broker.exposure(prices)
