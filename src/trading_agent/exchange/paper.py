@@ -17,7 +17,7 @@ log = logging.getLogger("paper")
 
 
 class PaperBroker:
-    def __init__(self, initial_balance: float = 50.0, fee_rate: float = 0.001, state_store=None):
+    def __init__(self, initial_balance: float = 100000.0, fee_rate: float = 0.001, state_store=None):
         if not math.isfinite(initial_balance) or initial_balance <= 0:
             raise ValueError("Paper initial balance must be a positive finite amount.")
         self.initial_balance = float(initial_balance)
@@ -27,8 +27,8 @@ class PaperBroker:
         saved = state_store.load_paper_state() if state_store is not None else None
 
         # Never silently resize, reset, or reinterpret an existing virtual account.
-        # A legacy $1,000 account must be explicitly archived/migrated before
-        # this $50 configuration can use its database.
+        # An existing account must be explicitly migrated before a different
+        # configured starting balance can use its database.
         if saved is not None:
             saved_initial = saved.get("initial_balance")
             if saved_initial is None:

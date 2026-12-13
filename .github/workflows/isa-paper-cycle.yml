@@ -12,7 +12,12 @@ on:
         type: boolean
         default: false
       archive_and_reset:
-        description: "Archive the restored legacy paper account, then create a fresh $50 simulation"
+        description: "Archive the restored legacy paper account, then create a fresh $100,000 simulation (destructive to active state)"
+        required: false
+        type: boolean
+        default: false
+      migrate_to_100k:
+        description: "Back up and migrate the existing $50 virtual account to $100,000 while preserving trades and positions"
         required: false
         type: boolean
         default: false
@@ -50,8 +55,34 @@ jobs:
       - name: Fail closed if the saved paper account is missing
         if: steps.state-cache.outputs.cache-matched-key == '' && inputs.bootstrap != true && inputs.archive_and_reset != true
         run: |
-          echo "::error::No saved ISA paper-account state was found. Refusing to create a fresh $50 account automatically. Only use the bootstrap option for the first-ever setup."
+          echo "::error::No saved ISA paper-account state was found. Refusing to create a fresh virtual account automatically. Only use the bootstrap option for the first-ever setup."
           exit 1
+
+      - name: Back up the existing paper account before $100,000 migration
+        if: inputs.migrate_to_100k == true
+        run: |
+          set -euo pipefail
+          if [ -z "${{ steps.state-cache.outputs.cache-matched-key }}" ]; then
+            echo "::error::No cached account was restored; refusing to fabricate a migration."
+            exit 1
+          fi
+          test -f data/trading.db
+          mkdir -p migration-archive
+          tar -czf "migration-archive/isa-paper-before-100k-${{ github.run_id }}.tar.gz" data/trading.db*
+          test -s "migration-archive/isa-paper-before-100k-${{ github.run_id }}.tar.gz"
+
+      - name: Preserve pre-migration database as a downloadable artifact
+        if: inputs.migrate_to_100k == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: isa-paper-before-100k-${{ github.run_id }}
+          path: migration-archive/isa-paper-before-100k-${{ github.run_id }}.tar.gz
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Migrate $50 virtual capital to $100,000 without deleting trading history
+        if: inputs.migrate_to_100k == true
+        run: python scripts/migrate_paper_balance.py --expected-initial-balance 50 --new-initial-balance 100000
 
       - name: Archive the existing paper account before migration
         if: inputs.archive_and_reset == true
@@ -78,22 +109,21 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Start a fresh $50 simulation after archive verification
+      - name: Start a fresh $100,000 simulation after archive verification
         if: inputs.archive_and_reset == true
         run: |
           set -euo pipefail
           test -s "migration-archive/legacy-isa-paper-state-${{ github.run_id }}.tar.gz"
           rm -f data/trading.db data/trading.db-wal data/trading.db-shm
-          echo "Legacy state archived and verified; the paper runner will initialise a new 50 USD virtual account."
+          echo "Legacy state archived and verified; the paper runner will initialise a new 100000 USD virtual account."
 
       - name: Install free open-source dependencies
-        if: steps.state-cache.outputs.cache-matched-key != '' || inputs.bootstrap == true || inputs.archive_and_reset == true
+        if: (steps.state-cache.outputs.cache-matched-key != '' || inputs.bootstrap == true || inputs.archive_and_reset == true) && inputs.migrate_to_100k != true
         run: |
-          python -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Run one paper-only dual-market cycle
-        if: steps.state-cache.outputs.cache-matched-key != '' || inputs.bootstrap == true || inputs.archive_and_reset == true
+        if: (steps.state-cache.outputs.cache-matched-key != '' || inputs.bootstrap == true || inputs.archive_and_reset == true) && inputs.migrate_to_100k != true
         env:
           TRADING_MODE: paper
           DB_PATH: data/trading.db
