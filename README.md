@@ -117,3 +117,12 @@ The Python packages, public read-only market-data endpoints, Gemini Standard Fre
 - Crypto is long-only spot paper trading; Forex supports long and unleveraged short simulation.
 - Gemini free-tier eligibility and billing attachment cannot be verified from this code; the operator must check Google AI Studio/Cloud billing settings.
 - No live trading, real-money performance claim, or guarantee of profitability is provided.
+
+
+## Optional Alpaca paper execution (separate account)
+
+The Alpaca adapter is an additional, isolated paper-only route. It does not resize or reuse the existing local $50 SQLite simulation. When `EXECUTION_BACKEND=alpaca`, ISA uses a separate `data/alpaca-paper.db`, reads Alpaca paper-account equity for risk sizing, and processes crypto only (BTC/USD and ETH/USD mapped from BTCUSDT/ETHUSDT). Forex, shorting, leverage, withdrawals, and live endpoints are not supported. The adapter hard-codes `https://paper-api.alpaca.markets`; there is no live URL override.
+
+Set GitHub Actions secrets `ALPACA_PAPER_API_KEY` and `ALPACA_PAPER_SECRET_KEY` from Alpaca **Paper Trading** API keys. Never use live credentials. The Alpaca workflow runs a read-only bootstrap first, then one paper cycle every five minutes. Keep Gemini free-tier confirmation enabled only if the provider remains free.
+
+Composio's Alpaca connection works inside ChatGPT, but it does not automatically expose credentials to GitHub Actions. The repository requires the separate Alpaca Paper API key pair stored as GitHub Actions secrets.

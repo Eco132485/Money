@@ -32,7 +32,7 @@ class TradeExecutor:
         notional = decision.qty * price
         res = self.broker.market_buy(symbol, notional, price)
         self.db.record_order(symbol, "buy", res.qty, price,
-                             "filled" if res.ok else "rejected", self.mode,
+                             "filled" if res.ok else ("pending" if res.status in {"new", "accepted", "pending", "partially_filled"} else "rejected"), self.mode,
                              reason=decision.reason, confidence=confidence)
         if res.ok:
             self.db.open_trade(symbol, "buy", res.qty, price, strategy,
@@ -43,7 +43,7 @@ class TradeExecutor:
     def sell(self, symbol: str, qty: float, price: float, reason: str = "signal") -> Optional[OrderResult]:
         res = self.broker.market_sell(symbol, qty, price)
         self.db.record_order(symbol, "sell", qty, price,
-                             "filled" if res.ok else "rejected", self.mode, reason=reason)
+                             "filled" if res.ok else ("pending" if res.status in {"new", "accepted", "pending", "partially_filled"} else "rejected"), self.mode, reason=reason)
         if res.ok:
             self._close_trades(symbol, price)
             log.info("SELL %s qty=%.6f @ %.4f (%s)", symbol, res.qty, price, reason)
@@ -57,7 +57,7 @@ class TradeExecutor:
             return None
         res = self.broker.market_short(symbol, decision.qty * price, price)
         self.db.record_order(symbol, "sell", res.qty, price,
-                             "filled" if res.ok else "rejected", "paper",
+                             "filled" if res.ok else ("pending" if res.status in {"new", "accepted", "pending", "partially_filled"} else "rejected"), "paper",
                              reason=decision.reason, confidence=confidence)
         if res.ok:
             self.db.open_trade(symbol, "sell", res.qty, price, strategy,
@@ -69,7 +69,7 @@ class TradeExecutor:
                     reason: str = "AI signal") -> Optional[OrderResult]:
         res = self.broker.market_cover(symbol, qty, price)
         self.db.record_order(symbol, "buy", res.qty, price,
-                             "filled" if res.ok else "rejected", "paper", reason=reason)
+                             "filled" if res.ok else ("pending" if res.status in {"new", "accepted", "pending", "partially_filled"} else "rejected"), "paper", reason=reason)
         if res.ok:
             self._close_trades(symbol, price)
             log.info("PAPER COVER %s qty=%.6f @ %.6f (%s)", symbol, res.qty, price, reason)
