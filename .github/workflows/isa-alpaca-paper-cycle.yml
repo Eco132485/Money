@@ -39,7 +39,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
       - name: Validate Alpaca paper account without trading (bootstrap)
-        if: inputs.bootstrap == true && steps.state.outputs.cache-matched-key == ''
+        if: inputs.bootstrap == true
         env:
           EXECUTION_BACKEND: alpaca
           TRADING_MODE: paper
@@ -48,7 +48,7 @@ jobs:
           ALPACA_PAPER_SECRET_KEY: ${{ secrets.ALPACA_PAPER_SECRET_KEY }}
         run: python scripts/run_alpaca_paper.py --check-only
       - name: Run one autonomous Alpaca paper cycle
-        if: steps.state.outputs.cache-matched-key != ''
+        if: inputs.bootstrap != true && steps.state.outputs.cache-matched-key != ''
         env:
           EXECUTION_BACKEND: alpaca
           TRADING_MODE: paper

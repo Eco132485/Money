@@ -229,6 +229,7 @@ class TradingAgent:
         # Manage exits first, using one shared fresh quote snapshot.
         if hasattr(self.broker, "refresh"):
             self.broker.refresh()
+            reconcile_paper_state(self.db, self.broker, self.risk)
         prices = self._prices()
         self.executor.manage_exits(prices)
 
