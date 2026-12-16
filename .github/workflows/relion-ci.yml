@@ -1,0 +1,196 @@
+name: RELION private-source CI on public runners
+
+on:
+  push:
+    branches:
+      - ci/relion-public-runner
+    paths:
+      - '.github/workflows/relion-ci.yml'
+  workflow_dispatch:
+    inputs:
+      relion_ref:
+        description: "RELION branch, tag, or commit SHA to validate"
+        required: true
+        default: "165a6d0d222cfd687878e5f0994a6e9c50d6126b"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relion-public-runner-ci
+  cancel-in-progress: false
+
+env:
+  RELION_REF: ${{ inputs.relion_ref || '165a6d0d222cfd687878e5f0994a6e9c50d6126b' }}
+
+jobs:
+  supabase_migration_tests:
+    name: Supabase migration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: github.actor == 'Eco132485'
+    steps:
+      - name: Checkout private RELION source
+        uses: actions/checkout@v4
+        with:
+          repository: Eco132485/RELION
+          ref: ${{ env.RELION_REF }}
+          token: ${{ secrets.RELION_SOURCE_TOKEN }}
+          path: relion-source
+          persist-credentials: false
+      - uses: supabase/setup-cli@v3
+        id: setup_supabase
+        with:
+          version: v2.stable
+      - name: Verify Supabase CLI
+        run: supabase --version
+      - name: Start isolated local Supabase stack
+        working-directory: relion-source
+        run: supabase start --exclude studio,edge-runtime,logflare,vector
+      - name: Apply migrations to ephemeral database
+        working-directory: relion-source
+        run: supabase db reset
+      - name: Run pgTAP database tests
+        working-directory: relion-source
+        run: supabase test db
+      - name: Stop local Supabase stack
+        if: always() && steps.setup_supabase.outcome == 'success'
+        working-directory: relion-source
+        run: supabase stop --no-backup
+
+  backend_unit_tests:
+    name: Backend unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: github.actor == 'Eco132485'
+    steps:
+      - name: Checkout private RELION source
+        uses: actions/checkout@v4
+        with:
+          repository: Eco132485/RELION
+          ref: ${{ env.RELION_REF }}
+          token: ${{ secrets.RELION_SOURCE_TOKEN }}
+          path: relion-source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install minimal test dependencies
+        working-directory: relion-source
+        run: python -m pip install --disable-pip-version-check -r backend/requirements.txt -r backend/requirements-mcp.txt
+      - name: Run universal integration policy tests
+        working-directory: relion-source
+        run: python -m pytest -q backend/tests/test_*.py
+
+  verify:
+    name: Frontend, security, and Edge Function checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: github.actor == 'Eco132485'
+    steps:
+      - name: Checkout private RELION source
+        uses: actions/checkout@v4
+        with:
+          repository: Eco132485/RELION
+          ref: ${{ env.RELION_REF }}
+          token: ${{ secrets.RELION_SOURCE_TOKEN }}
+          path: relion-source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: relion-source/package-lock.json
+      - name: Install locked dependencies
+        working-directory: relion-source
+        run: npm ci
+      - name: Enforce dependency security audit
+        working-directory: relion-source
+        run: npm audit --audit-level=low
+      - name: Type-check application
+        working-directory: relion-source
+        run: npm run typecheck
+      - name: Lint application
+        working-directory: relion-source
+        run: npm run lint
+      - name: Build application
+        working-directory: relion-source
+        run: npm run build
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Test approved Gemini provider runtime
+        working-directory: relion-source
+        run: deno test supabase/functions/relion-orchestrator/gemini_provider_test.ts
+      - name: Test RELION Edge Function CORS allowlist
+        working-directory: relion-source
+        run: deno test supabase/functions/relion-orchestrator/cors.test.ts
+      - name: Type-check RELION workforce orchestrator
+        working-directory: relion-source
+        run: deno check --node-modules-dir=auto supabase/functions/relion-orchestrator/index.ts
+      - name: Test Activepieces owner and project isolation
+        working-directory: relion-source
+        run: deno test supabase/functions/activepieces-bridge/access_test.ts
+      - name: Type-check authenticated Activepieces bridge
+        working-directory: relion-source
+        run: deno check --node-modules-dir=auto supabase/functions/activepieces-bridge/index.ts
+      - name: Type-check authenticated agent-memory Edge Function
+        working-directory: relion-source
+        run: deno check --node-modules-dir=auto supabase/functions/agent-memory/index.ts
+      - name: Type-check Supabase AI agent Edge Function
+        working-directory: relion-source
+        run: deno check supabase/functions/ai-agent/index.ts
+      - name: Type-check Supabase search intelligence Edge Function
+        working-directory: relion-source
+        run: deno check supabase/functions/search-intelligence/index.ts
+      - name: Type-check Supabase Composio Drive Edge Function
+        working-directory: relion-source
+        run: deno check --node-modules-dir=auto supabase/functions/composio-drive/index.ts
+      - name: Type-check universal integrations registry
+        working-directory: relion-source
+        run: deno check --node-modules-dir=auto supabase/functions/universal-integrations/index.ts
+      - name: Type-check Google OAuth Edge Function
+        working-directory: relion-source
+        run: deno check supabase/functions/google-oauth/index.ts
+      - name: Type-check Facebook Messenger Edge Function
+        working-directory: relion-source
+        run: deno check supabase/functions/facebook-messenger/index.ts
+
+  cli_hub_smoke:
+    name: CLI-Hub smoke tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: github.actor == 'Eco132485'
+    env:
+      CLI_HUB_NO_ANALYTICS: "1"
+    steps:
+      - name: Checkout private RELION source
+        uses: actions/checkout@v4
+        with:
+          repository: Eco132485/RELION
+          ref: ${{ env.RELION_REF }}
+          token: ${{ secrets.RELION_SOURCE_TOKEN }}
+          path: relion-source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned CLI-Hub package
+        run: python -m pip install --disable-pip-version-check "cli-anything-hub==0.4.1"
+      - name: Verify CLI-Hub command
+        run: cli-hub --version
+      - name: Verify read-only catalogue discovery and JSON output
+        run: |
+          cli-hub search diagram --json > "$RUNNER_TEMP/cli-hub-search.json"
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          result = json.loads((Path(os.environ["RUNNER_TEMP"]) / "cli-hub-search.json").read_text())
+          if not isinstance(result, (dict, list)):
+              raise SystemExit("CLI-Hub search did not return a JSON object or array")
+          print("CLI-Hub catalogue search returned valid JSON.")
+          print("Result type:", type(result).__name__)
+          PY
