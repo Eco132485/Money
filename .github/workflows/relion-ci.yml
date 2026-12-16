@@ -11,7 +11,7 @@ on:
       relion_ref:
         description: "RELION branch, tag, or commit SHA to validate"
         required: true
-        default: "165a6d0d222cfd687878e5f0994a6e9c50d6126b"
+        default: "22e69956db23a293d1113d6cb3da1cd9f8d8ca4f"
         type: string
 
 permissions:
@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  RELION_REF: ${{ inputs.relion_ref || '165a6d0d222cfd687878e5f0994a6e9c50d6126b' }}
+  RELION_REF: ${{ inputs.relion_ref || '22e69956db23a293d1113d6cb3da1cd9f8d8ca4f' }}
 
 jobs:
   supabase_migration_tests:
