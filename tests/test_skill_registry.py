@@ -60,4 +60,3 @@ def test_validator_cli_is_read_only_and_passes():
     )
     assert result.returncode == 0, result.stderr
     assert "no skills executed" in result.stdout
-}
