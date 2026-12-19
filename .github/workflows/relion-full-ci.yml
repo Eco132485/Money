@@ -1,0 +1,199 @@
+name: RELION full CI via Money runner
+
+on:
+  push:
+    branches:
+      - feature/autonomous-trading-agent
+    paths:
+      - "relion-verification/target.json"
+  workflow_dispatch:
+    inputs:
+      relion_sha:
+        description: "Exact private RELION commit SHA to verify"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relion-full-ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  full-ci:
+    name: Full RELION checks on GitHub-hosted runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Checkout public Money runner
+        uses: actions/checkout@v4
+
+      - name: Resolve exact RELION commit
+        id: target
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_SHA: ${{ inputs.relion_sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            SHA="$INPUT_SHA"
+          else
+            SHA="$(jq -r '.expectedSha' relion-verification/target.json)"
+          fi
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::A full 40-character commit SHA is required."
+            exit 1
+          fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout private RELION source (read-only)
+        uses: actions/checkout@v4
+        with:
+          repository: Eco132485/RELION
+          ref: ${{ steps.target.outputs.sha }}
+          token: ${{ secrets.RELION_SOURCE_TOKEN }}
+          path: relion-source
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Verify exact source commit
+        working-directory: relion-source
+        env:
+          EXPECTED_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          echo "RELION_SOURCE_SHA=$ACTUAL_SHA"
+          test "$ACTUAL_SHA" = "$EXPECTED_SHA"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: relion-source/package-lock.json
+
+      - name: Install locked web dependencies
+        working-directory: relion-source
+        run: npm ci
+
+      - name: Enforce dependency security audit
+        working-directory: relion-source
+        run: npm audit --audit-level=low
+
+      - name: Type-check RELION web application
+        working-directory: relion-source
+        run: npm run typecheck
+
+      - name: Lint RELION web application
+        working-directory: relion-source
+        run: npm run lint
+
+      - name: Build RELION web application
+        working-directory: relion-source
+        run: npm run build
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Test approved Gemini provider runtime
+        working-directory: relion-source
+        run: deno test supabase/functions/relion-orchestrator/gemini_provider_test.ts
+
+      - name: Test RELION Edge Function CORS allowlist
+        working-directory: relion-source
+        run: deno test supabase/functions/relion-orchestrator/cors.test.ts
+
+      - name: Type-check RELION workforce orchestrator Edge Function
+        working-directory: relion-source
+        run: deno check --node-modules-dir=auto supabase/functions/relion-orchestrator/index.ts
+
+      - name: Test Activepieces owner and project isolation
+        working-directory: relion-source
+        run: deno test supabase/functions/activepieces-bridge/access_test.ts
+
+      - name: Type-check authenticated Activepieces bridge Edge Function
+        working-directory: relion-source
+        run: deno check --node-modules-dir=auto supabase/functions/activepieces-bridge/index.ts
+
+      - name: Type-check authenticated agent-memory Edge Function
+        working-directory: relion-source
+        run: deno check --node-modules-dir=auto supabase/functions/agent-memory/index.ts
+
+      - name: Type-check Supabase AI agent Edge Function
+        working-directory: relion-source
+        run: deno check supabase/functions/ai-agent/index.ts
+
+      - name: Type-check Supabase search intelligence Edge Function
+        working-directory: relion-source
+        run: deno check supabase/functions/search-intelligence/index.ts
+
+      - name: Type-check Supabase Composio Drive Edge Function
+        working-directory: relion-source
+        run: deno check --node-modules-dir=auto supabase/functions/composio-drive/index.ts
+
+      - name: Type-check universal integrations registry Edge Function
+        working-directory: relion-source
+        run: deno check --node-modules-dir=auto supabase/functions/universal-integrations/index.ts
+
+      - name: Type-check Google OAuth Edge Function
+        working-directory: relion-source
+        run: deno check supabase/functions/google-oauth/index.ts
+
+      - name: Type-check Facebook Messenger Edge Function
+        working-directory: relion-source
+        run: deno check supabase/functions/facebook-messenger/index.ts
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install backend test dependencies
+        working-directory: relion-source
+        run: python -m pip install --disable-pip-version-check -r backend/requirements.txt -r backend/requirements-mcp.txt
+
+      - name: Run backend unit tests
+        working-directory: relion-source
+        run: python -m pytest -q backend/tests/test_*.py
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v3
+        id: setup_supabase
+        with:
+          version: v2.stable
+
+      - name: Start isolated local Supabase stack
+        working-directory: relion-source
+        run: supabase start --exclude studio,edge-runtime,logflare,vector
+
+      - name: Apply migrations to ephemeral database
+        working-directory: relion-source
+        run: supabase db reset
+
+      - name: Run pgTAP database tests
+        working-directory: relion-source
+        run: supabase test db
+
+      - name: Stop isolated Supabase stack
+        if: always() && steps.setup_supabase.outcome == 'success'
+        working-directory: relion-source
+        run: supabase stop --no-backup
+
+      - name: Record source and test boundary
+        if: always()
+        env:
+          SOURCE_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          {
+            echo "## RELION full CI"
+            echo
+            echo "- Exact private source commit: $SOURCE_SHA"
+            echo "- Source checkout was read-only and credentials were not persisted."
+            echo "- No private source archive or build artifact is uploaded."
+            echo "- Supabase tests run against an ephemeral local database only."
+            echo "- No production deployment, migration, or trading action is performed."
+          } >> "$GITHUB_STEP_SUMMARY"
