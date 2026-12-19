@@ -106,7 +106,17 @@ jobs:
 
       - name: Run RELION orchestrator unit tests
         working-directory: relion-source
-        run: deno test --allow-env --allow-net supabase/functions/relion-orchestrator/index.test.ts
+        run: |
+          set -euo pipefail
+          TEST_DIR="supabase/functions/relion-orchestrator"
+          mapfile -t TESTS < <(find "$TEST_DIR" -maxdepth 1 -type f \( -name '*.test.ts' -o -name '*_test.ts' \) | sort)
+          if [ "${#TESTS[@]}" -eq 0 ]; then
+            echo "No Deno test files found under $TEST_DIR" >&2
+            exit 1
+          fi
+          echo "Running ${#TESTS[@]} Deno test file(s):"
+          printf '  %s\n' "${TESTS[@]}"
+          deno test --allow-env --allow-net --allow-read "${TESTS[@]}"
 
       - name: Record verification summary
         if: always()
