@@ -1,5 +1,5 @@
 {
   "repository": "Eco132485/RELION",
-  "ref": "940c98f6b808ef965265aaaa7fff089d2ceee2bc",
-  "expectedSha": "940c98f6b808ef965265aaaa7fff089d2ceee2bc"
+  "ref": "feature/relion-servitor-network-v1",
+  "expectedSha": "53e0768b73cb47e10cc0a00159d96cbfefd07db7"
 }
