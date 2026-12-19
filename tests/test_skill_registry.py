@@ -37,6 +37,31 @@ def test_discovered_candidate_cannot_request_permissions_or_claim_review():
     assert any("cannot claim reviewed_commit" in error for error in errors)
 
 
+def test_reviewed_candidate_requires_commit_and_test_evidence():
+    data = registry()
+    data["candidates"][0]["status"] = "reviewed"
+    errors = validate_registry(data)
+    assert any("reviewed candidates require reviewed_commit" in error for error in errors)
+    assert any("reviewed candidates require test_evidence" in error for error in errors)
+
+
+def test_approved_candidate_requires_all_review_and_approval_evidence():
+    data = registry()
+    data["candidates"][0]["status"] = "approved"
+    errors = validate_registry(data)
+    assert any("approved candidates require reviewed_commit" in error for error in errors)
+    assert any("approved candidates require test_evidence" in error for error in errors)
+    assert any("approved candidates require approval_reference" in error for error in errors)
+
+
+def test_github_source_must_identify_owner_and_repository():
+    data = registry()
+    data["candidates"][0]["source"] = "https://github.com/"
+    assert any("owner/repository path" in error for error in validate_registry(data))
+    data["candidates"][0]["source"] = "https://github.com/example"
+    assert any("owner/repository path" in error for error in validate_registry(data))
+
+
 def test_enabled_candidate_requires_evidence_and_policy_approval():
     data = registry()
     candidate = data["candidates"][0]
