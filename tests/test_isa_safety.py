@@ -144,13 +144,12 @@ def test_orphan_trade_record_triggers_kill_switch(tmp_path):
     assert "broker position missing" in risk.kill_reason
 
 
-
-def test_approved_paper_starting_balance_is_fifty_dollars(monkeypatch):
+def test_owner_approved_paper_starting_balance_is_one_hundred_thousand_dollars(monkeypatch):
     from trading_agent.config import RuntimeConfig, settings
     monkeypatch.setenv("PAPER_INITIAL_BALANCE", "1000")
-    assert RuntimeConfig().initial_balance == 50.0
-    assert settings.runtime.initial_balance == 50.0
-    assert PaperBroker().initial_balance == 50.0
+    assert RuntimeConfig().initial_balance == 100000.0
+    assert settings.runtime.initial_balance == 100000.0
+    assert PaperBroker().initial_balance == 100000.0
 
 
 def test_legacy_paper_account_is_not_silently_resized(tmp_path):
