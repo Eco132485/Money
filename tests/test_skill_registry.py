@@ -43,9 +43,9 @@ def test_enabled_candidate_requires_evidence_and_policy_approval():
     candidate["status"] = "enabled"
     candidate["cost"] = "free"
     errors = validate_registry(data)
-    assert any("requires reviewed_commit" in error for error in errors)
-    assert any("requires approval_reference" in error for error in errors)
-    assert any("requires test_evidence" in error for error in errors)
+    assert any("enabled candidates require reviewed_commit" in error for error in errors)
+    assert any("enabled candidates require approval_reference" in error for error in errors)
+    assert any("enabled candidates require test_evidence" in error for error in errors)
     assert any("blocked by production policy" in error for error in errors)
 
 
@@ -60,3 +60,4 @@ def test_validator_cli_is_read_only_and_passes():
     )
     assert result.returncode == 0, result.stderr
     assert "no skills executed" in result.stdout
+}
