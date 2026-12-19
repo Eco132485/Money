@@ -1,0 +1,40 @@
+name: RELION public-runner diagnostics
+
+on:
+  push:
+    branches:
+      - diagnostics/relion-public-runner-20261219
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relion-public-runner-diagnostics
+  cancel-in-progress: true
+
+jobs:
+  runner-smoke:
+    name: Public GitHub-hosted runner smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout public Money repository
+        uses: actions/checkout@v4
+      - name: Record runner and toolchain diagnostics
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "RUNNER_OS=${RUNNER_OS:-unknown}"
+          echo "RUNNER_ARCH=${RUNNER_ARCH:-unknown}"
+          echo "GITHUB_EVENT_NAME=${GITHUB_EVENT_NAME:-unknown}"
+          echo "GITHUB_REF=${GITHUB_REF:-unknown}"
+          echo "GITHUB_SHA=${GITHUB_SHA:-unknown}"
+          echo "--- system ---"
+          uname -a
+          echo "--- python ---"
+          python3 --version
+          echo "--- node ---"
+          node --version
+          echo "--- disk ---"
+          df -h .
+          echo "PUBLIC_RUNNER_SMOKE=PASS"
