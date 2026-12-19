@@ -103,6 +103,10 @@ jobs:
         working-directory: relion-source
         run: deno test supabase/functions/relion-orchestrator/cors.test.ts
 
+      - name: Test RELION orchestrator untrusted skill prompt boundary
+        working-directory: relion-source
+        run: deno test supabase/functions/relion-orchestrator/prompt_boundary_test.ts
+
       - name: Type-check RELION workforce orchestrator Edge Function
         working-directory: relion-source
         run: deno check --node-modules-dir=auto supabase/functions/relion-orchestrator/index.ts
