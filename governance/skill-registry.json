@@ -28,6 +28,58 @@
       "status": "discovered",
       "permissions": [],
       "cost": "unknown"
+    },
+    {
+      "id": "aas-concise-planning",
+      "source": "https://github.com/sickn33/agentic-awesome-skills",
+      "status": "discovered",
+      "permissions": [],
+      "cost": "unknown",
+      "upstream_skill": "concise-planning",
+      "upstream_release": "v22.7.0",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "aas-ai-agent-tool-routing",
+      "source": "https://github.com/sickn33/agentic-awesome-skills",
+      "status": "discovered",
+      "permissions": [],
+      "cost": "unknown",
+      "upstream_skill": "ai-agent-tool-routing",
+      "upstream_release": "v22.7.0",
+      "license": "CC-BY-4.0",
+      "attribution": "Ranjeet2063"
+    },
+    {
+      "id": "aas-backend-architect",
+      "source": "https://github.com/sickn33/agentic-awesome-skills",
+      "status": "discovered",
+      "permissions": [],
+      "cost": "unknown",
+      "upstream_skill": "backend-architect",
+      "upstream_release": "v22.7.0",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "aas-javascript-testing-patterns",
+      "source": "https://github.com/sickn33/agentic-awesome-skills",
+      "status": "discovered",
+      "permissions": [],
+      "cost": "unknown",
+      "upstream_skill": "javascript-testing-patterns",
+      "upstream_release": "v22.7.0",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "aas-agent-memory-systems",
+      "source": "https://github.com/sickn33/agentic-awesome-skills",
+      "status": "discovered",
+      "permissions": [],
+      "cost": "unknown",
+      "upstream_skill": "agent-memory-systems",
+      "upstream_release": "v22.7.0",
+      "license": "Apache-2.0",
+      "upstream_license_source": "https://github.com/vibeforge1111/vibeship-spawner-skills"
     }
   ]
 }
