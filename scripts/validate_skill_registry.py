@@ -52,9 +52,16 @@ def validate_registry(data: dict) -> list[str]:
         else:
             seen.add(candidate_id)
 
-        parsed = urlparse(item.get("source", ""))
-        if parsed.scheme != "https" or parsed.netloc != "github.com":
-            errors.append(f"{prefix}.source must be an HTTPS GitHub URL")
+        source = item.get("source", "")
+        parsed = urlparse(source if isinstance(source, str) else "")
+        path_parts = [part for part in parsed.path.split("/") if part]
+        if (
+            parsed.scheme != "https"
+            or parsed.netloc != "github.com"
+            or len(path_parts) != 2
+            or not all(part not in {".", ".."} for part in path_parts)
+        ):
+            errors.append(f"{prefix}.source must identify an HTTPS GitHub owner/repository path")
 
         status = item.get("status")
         if status not in STATUSES:
@@ -71,10 +78,17 @@ def validate_registry(data: dict) -> list[str]:
                 if item.get(key):
                     errors.append(f"{prefix}: discovered candidates cannot claim {key}")
 
-        if status == "enabled":
-            for key in ("reviewed_commit", "approval_reference", "test_evidence"):
+        if status in {"reviewed", "approved", "installed", "verified", "enabled"}:
+            for key in ("reviewed_commit", "test_evidence"):
                 if not isinstance(item.get(key), str) or not item[key].strip():
-                    errors.append(f"{prefix}: enabled candidates require {key}")
+                    errors.append(f"{prefix}: {status} candidates require {key}")
+
+        if status in {"approved", "installed", "verified", "enabled"}:
+            key = "approval_reference"
+            if not isinstance(item.get(key), str) or not item[key].strip():
+                errors.append(f"{prefix}: {status} candidates require {key}")
+
+        if status == "enabled":
             if item.get("cost") not in {"free", "known_paid"}:
                 errors.append(f"{prefix}: enabled candidates require a known cost classification")
             if policy.get("allow_production_activation") is not True:
