@@ -153,3 +153,5 @@ jobs:
           retention-days: 30
 
 # Temporary RELION APK runner: rebuild trigger for the latest private RELION source.
+
+# CI trigger: verify the read-only Android observer build and disabled-execution contract.
