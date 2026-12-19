@@ -4,7 +4,7 @@ A dual-market **Forex + crypto paper-trading application**. It includes an optio
 
 ## Hard operating rules
 
-- **Real capital: $0.** The account begins with **$50 virtual paper equity**.
+- **Real capital: $0.** The account begins with **$100,000 virtual paper equity**.
 - **Everything must remain free:** public read-only market data, open-source Python dependencies, free-tier AI only, and no paid hosting, subscriptions, API credits or premium endpoints.
 - **Paper-only execution.** There is no live broker order route. Deposits, withdrawals and real-money transactions are out of scope.
 - If AI is unavailable, free quota is exhausted, market data is unavailable, or an AI response is invalid, new entries are held. There is no rule-based or paid-provider fallback.
@@ -12,9 +12,9 @@ A dual-market **Forex + crypto paper-trading application**. It includes an optio
 
 ## Owner-approved paper account
 
-- The new paper account starts with **$50 virtual equity**. This is a simulation only; real capital remains $0.
-- The $50 starting balance is fixed in the application; it is not overridden by environment variables.
-- Existing saved accounts are never silently reset or resized. If an older $1,000 state is restored, the agent stops with a clear capital-mismatch error. Preserve and review that state before performing a separately approved archive/migration.
+- The new paper account starts with **$100,000 virtual equity**. This is a simulation only; real capital remains $0.
+- The $100,000 starting balance is fixed in the application; it is not overridden by environment variables.
+- Existing saved accounts are never silently reset or resized. If a saved account's starting balance does not match the configured $100,000, the agent stops with a clear capital-mismatch error. Use the explicit migration workflow to preserve and migrate an existing $50 account; do not bootstrap over an existing account.
 - Do not enable the scheduled workflow's bootstrap option to bypass a missing or mismatched state. Bootstrap is for first-ever account creation only.
 
 ## Markets
@@ -59,7 +59,7 @@ See [docs/AI_INTEGRATIONS.md](docs/AI_INTEGRATIONS.md) for configuration names, 
 
 The `.github/workflows/isa-paper-cycle.yml` workflow runs one paper cycle every five minutes using standard GitHub-hosted runners. GitHub documents standard runners as free for public repositories. Scheduled workflows are best-effort, can be delayed or skipped, and only run from the repository's default branch. The public-repository schedule can be automatically disabled after 60 days without repository activity.
 
-The workflow stores the small SQLite paper-account database in GitHub Actions cache between runs. Cache storage is not a permanent database service. **If no previous state can be restored, the workflow fails closed instead of silently creating a fresh $50 account.** Cache eviction or service changes can stop the agent until state is restored or reviewed. Do not treat this as production-grade persistent storage or guaranteed continuous monitoring.
+The workflow stores the small SQLite paper-account database in GitHub Actions cache between runs. Cache storage is not a permanent database service. **If no previous state can be restored, the workflow fails closed instead of silently creating a fresh $100,000 account.** Cache eviction or service changes can stop the agent until state is restored or reviewed. Do not treat this as production-grade persistent storage or guaranteed continuous monitoring.
 
 ### One-time setup after the PR is merged
 
@@ -67,12 +67,14 @@ The workflow stores the small SQLite paper-account database in GitHub Actions ca
 2. Add repository secret `ISA_GEMINI_API_KEY` with your Google AI Studio API key. Never paste the key into chat, a commit, an issue, or frontend code.
 3. Add repository secret `ISA_GEMINI_FREE_TIER_CONFIRMED` with the exact value `true` only after checking that the Google AI Studio project remains on the free tier and has no paid billing enabled. Otherwise omit it or set it to `false`; the bot will HOLD.
 4. Open **Actions → ISA autonomous paper cycle → Run workflow**.
-5. For the first-ever setup only, set `bootstrap` to `true` and run once. This creates the initial $50 virtual account and saves its state. Leave `bootstrap` false for all later runs.
+5. For the first-ever setup only, set `bootstrap` to `true` and run once. This creates the initial $100,000 virtual account and saves its state. Leave `bootstrap` false for all later runs.
 6. Check the workflow run summary. Later scheduled runs should restore the saved state and run one cycle. If a run reports missing state, stop and investigate; do not bootstrap again until the previous account state is recovered or you deliberately decide to reset the paper simulation.
 
-### One-time migration from the legacy $1,000 paper account
+### One-time migration from an existing $50 paper account
 
-After approving a reset, open **Actions → ISA autonomous paper cycle → Run workflow** on the default branch. Leave `bootstrap` false and set `archive_and_reset` to true. The workflow requires a restored cached SQLite database, archives the database and any SQLite sidecar files as a downloadable artifact (90-day retention), verifies that archive, and only then creates and saves a new $50 paper account. If the cache or database is missing, the migration fails closed. Do not use `bootstrap` as a substitute for this migration. Confirm the run is successful and download the legacy archive from the run's Artifacts section.
+To preserve the existing paper account, trades and open positions while applying the owner-approved increase to $100,000, open **Actions → ISA autonomous paper cycle → Run workflow** on the default branch. Leave `bootstrap` and `archive_and_reset` false, and set `migrate_to_100k` to true. The workflow first archives the restored SQLite database and sidecar files as a downloadable artifact (90-day retention), then runs the audited migration. The migration expects an existing $50 account, adds the $99,950 virtual-capital difference to cash, updates the initial balance, and preserves trade/order/position history. It refuses missing or mismatched state. Verify the workflow succeeds and download the pre-migration artifact from the run's Artifacts section. Do not use `bootstrap` to replace an existing account.
+
+For a genuinely new installation with no previous paper-account state, use `bootstrap=true` once; the configured $100,000 virtual account will be created. Never bootstrap merely because a cache restore failed.
 
 The workflow does not install a live broker, use real capital, or call paid services. The AI secret is passed only to the backend process as an environment variable. Removing the secret or setting the free-tier confirmation to false immediately makes AI unavailable and blocks new entries.
 
