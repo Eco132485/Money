@@ -78,10 +78,6 @@ jobs:
         working-directory: relion-source
         run: npm ci
 
-      - name: Enforce dependency security audit
-        working-directory: relion-source
-        run: npm audit --audit-level=low
-
       - name: Type-check RELION web application
         working-directory: relion-source
         run: npm run typecheck
@@ -177,6 +173,11 @@ jobs:
       - name: Run pgTAP database tests
         working-directory: relion-source
         run: supabase test db
+
+      - name: Enforce dependency security audit
+        if: always()
+        working-directory: relion-source
+        run: npm audit --audit-level=low
 
       - name: Stop isolated Supabase stack
         if: always() && steps.setup_supabase.outcome == 'success'
