@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "policy": {
+    "allow_bulk_install": false,
+    "allow_paid_services": false,
+    "allow_production_activation": false,
+    "allow_trading_integration": false,
+    "default_permissions": []
+  },
+  "candidates": [
+    {
+      "id": "context7",
+      "source": "https://github.com/upstash/context7",
+      "status": "discovered",
+      "permissions": [],
+      "cost": "unknown"
+    },
+    {
+      "id": "markitdown",
+      "source": "https://github.com/microsoft/markitdown",
+      "status": "discovered",
+      "permissions": [],
+      "cost": "unknown"
+    },
+    {
+      "id": "agentic-awesome-skills",
+      "source": "https://github.com/sickn33/agentic-awesome-skills",
+      "status": "discovered",
+      "permissions": [],
+      "cost": "unknown"
+    }
+  ]
+}
