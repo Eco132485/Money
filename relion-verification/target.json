@@ -1,5 +1,5 @@
 {
   "repository": "Eco132485/RELION",
-  "ref": "feature/relion-servitor-network-v1",
-  "expectedSha": "53e0768b73cb47e10cc0a00159d96cbfefd07db7"
+  "ref": "fix/servitor-worker-claim-policy-recheck-2026-12-19",
+  "expectedSha": "e0550568c15f5b6765a2447be77600f3151ff881"
 }
