@@ -95,9 +95,9 @@ jobs:
         with:
           deno-version: v2.x
 
-      - name: Test approved Gemini provider runtime
+      - name: Test OpenRouter Free provider runtime
         working-directory: relion-source
-        run: deno test supabase/functions/relion-orchestrator/gemini_provider_test.ts
+        run: deno test supabase/functions/relion-orchestrator/openrouter_provider_test.ts
 
       - name: Test RELION Edge Function CORS allowlist
         working-directory: relion-source
