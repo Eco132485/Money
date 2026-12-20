@@ -71,19 +71,28 @@ jobs:
           git diff --exit-code -- package.json
           node --input-type=module <<'NODE'
           import fs from "node:fs";
-          const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
-          const wanted = new Set(["vite", "cross-spawn", "semver", "minimatch"]);
-          const selected = Object.entries(lock.packages)
-            .filter(([path]) => wanted.has(path.split("/").at(-1)))
-            .filter(([, value]) => {
-              const name = value.name ?? "";
-              return wanted.has(name) || value.version;
-            })
-            .map(([path, value]) => ({ path, value }));
-          const report = JSON.stringify(selected, null, 2);
+          import { execFileSync } from "node:child_process";
+          const before = JSON.parse(execFileSync("git", ["show", "HEAD:package-lock.json"], { encoding: "utf8" }));
+          const after = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+          const keys = new Set([...Object.keys(before.packages), ...Object.keys(after.packages)]);
+          const changed = {};
+          const removed = [];
+          for (const key of [...keys].sort()) {
+            const prior = before.packages[key];
+            const next = after.packages[key];
+            if (JSON.stringify(prior) !== JSON.stringify(next)) {
+              if (next === undefined) removed.push(key);
+              else changed[key] = next;
+            }
+          }
+          const patch = { changed, removed };
+          const report = JSON.stringify(patch, null, 2);
+          fs.writeFileSync("lockfile-patch.json", report + "\\n");
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-            "## Refreshed dependency lock entries\n\n```json\n" + report + "\n```\n");
+            "## Complete refreshed package-lock patch\n\n```json\n" + report + "\n```\n");
+          console.log("LOCKFILE_PATCH_BEGIN");
           console.log(report);
+          console.log("LOCKFILE_PATCH_END");
           NODE
 
       - name: Install refreshed lockfile exactly
