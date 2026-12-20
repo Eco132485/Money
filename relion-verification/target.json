@@ -1,6 +1,6 @@
 {
   "repository": "Eco132485/RELION",
-  "ref": "fix/isa-demo-anon-grants-and-dependency-audit-20261220",
-  "expectedSha": "3a21269604b1509637fc48b3fdce617ffff751fe",
-  "runNonce": "20261220-2002"
+  "ref": "fix/migration-version-alignment-20261220",
+  "expectedSha": "d8d6916125bb6806f7ec5fb00fbb916f98daa944",
+  "runNonce": "20261220-2003"
 }
