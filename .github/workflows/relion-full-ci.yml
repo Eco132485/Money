@@ -95,17 +95,19 @@ jobs:
         with:
           deno-version: v2.x
 
-      - name: Test OpenRouter Free provider runtime
+      - name: Run all available RELION orchestrator Deno tests
         working-directory: relion-source
-        run: deno test supabase/functions/relion-orchestrator/openrouter_provider_test.ts
-
-      - name: Test RELION Edge Function CORS allowlist
-        working-directory: relion-source
-        run: deno test supabase/functions/relion-orchestrator/cors.test.ts
-
-      - name: Test RELION orchestrator untrusted skill prompt boundary
-        working-directory: relion-source
-        run: deno test supabase/functions/relion-orchestrator/prompt_boundary_test.ts
+        run: |
+          set -euo pipefail
+          TEST_DIR="supabase/functions/relion-orchestrator"
+          mapfile -t TESTS < <(find "$TEST_DIR" -maxdepth 1 -type f \\( -name '*.test.ts' -o -name '*_test.ts' \\) | sort)
+          if [ "${#TESTS[@]}" -eq 0 ]; then
+            echo "::error::No orchestrator Deno tests found under $TEST_DIR"
+            exit 1
+          fi
+          echo "Running ${#TESTS[@]} orchestrator test file(s):"
+          printf '  %s\\n' "${TESTS[@]}"
+          deno test --allow-env --allow-net --allow-read "${TESTS[@]}"
 
       - name: Type-check RELION workforce orchestrator Edge Function
         working-directory: relion-source
