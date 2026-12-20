@@ -1,0 +1,106 @@
+name: RELION dependency remediation preflight
+
+on:
+  push:
+    branches:
+      - feature/autonomous-trading-agent
+    paths:
+      - "relion-verification/aas-remediation.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relion-dependency-remediation
+  cancel-in-progress: false
+
+jobs:
+  remediate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout Money runner
+        uses: actions/checkout@v4
+
+      - name: Resolve exact RELION source commit
+        id: target
+        run: |
+          set -euo pipefail
+          SHA="$(jq -r '.expectedSha' relion-verification/aas-remediation.json)"
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::A full 40-character RELION SHA is required."
+            exit 1
+          fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout private RELION source (read-only)
+        uses: actions/checkout@v4
+        with:
+          repository: Eco132485/RELION
+          ref: ${{ steps.target.outputs.sha }}
+          token: ${{ secrets.RELION_SOURCE_TOKEN }}
+          path: relion-source
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Verify exact source commit
+        working-directory: relion-source
+        env:
+          EXPECTED_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install original locked dependencies
+        working-directory: relion-source
+        run: npm ci
+
+      - name: Refresh lockfile to patched compatible releases
+        working-directory: relion-source
+        run: npm audit fix --package-lock-only --no-fund --no-progress
+
+      - name: Confirm package manifest unchanged and print targeted lock entries
+        working-directory: relion-source
+        run: |
+          set -euo pipefail
+          git diff --exit-code -- package.json
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+          const wanted = new Set(["vite", "cross-spawn", "semver", "minimatch"]);
+          const selected = Object.entries(lock.packages)
+            .filter(([path]) => wanted.has(path.split("/").at(-1)))
+            .filter(([, value]) => {
+              const name = value.name ?? "";
+              return wanted.has(name) || value.version;
+            })
+            .map(([path, value]) => ({ path, value }));
+          const report = JSON.stringify(selected, null, 2);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+            "## Refreshed dependency lock entries\n\n```json\n" + report + "\n```\n");
+          console.log(report);
+          NODE
+
+      - name: Install refreshed lockfile exactly
+        working-directory: relion-source
+        run: npm ci
+
+      - name: Enforce dependency security audit
+        working-directory: relion-source
+        run: npm audit --audit-level=low
+
+      - name: Record non-production boundary
+        if: always()
+        env:
+          SOURCE_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          {
+            echo "Source commit: $SOURCE_SHA"
+            echo "Read-only private checkout; no source write, deployment, production migration, or trading action."
+            echo "This workflow calculates and validates a lockfile remediation only."
+          } >> "$GITHUB_STEP_SUMMARY"
