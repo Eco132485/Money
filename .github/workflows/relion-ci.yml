@@ -11,7 +11,7 @@ on:
       relion_ref:
         description: "RELION branch, tag, or commit SHA to validate"
         required: true
-        default: "0a5b80d86f52955664d54b8e385284d928832a77"
+        default: "0d47892322804b295c96dbe33ae98524e5da6ae3"
         type: string
 
 permissions:
@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  RELION_REF: ${{ inputs.relion_ref || '0a5b80d86f52955664d54b8e385284d928832a77' }}
+  RELION_REF: ${{ inputs.relion_ref || '0d47892322804b295c96dbe33ae98524e5da6ae3' }}
 
 jobs:
   supabase_migration_tests:
@@ -47,7 +47,7 @@ jobs:
         run: supabase --version
       - name: Start isolated local Supabase stack
         working-directory: relion-source
-        run: supabase start --exclude studio,edge-runtime,logflare,vector
+        run: supabase start --exclude studio,edge-runtime,logflare,vector,mailpit
       - name: Apply migrations to ephemeral database
         working-directory: relion-source
         run: supabase db reset
