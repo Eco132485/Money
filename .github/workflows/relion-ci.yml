@@ -45,6 +45,27 @@ jobs:
           version: v2.stable
       - name: Verify Supabase CLI
         run: supabase --version
+      - name: Assign isolated local SMTP ports
+        working-directory: relion-source
+        run: |
+          python - <<'PY'
+          import socket
+          from pathlib import Path
+
+          def free_port():
+              with socket.socket() as sock:
+                  sock.bind(("127.0.0.1", 0))
+                  return sock.getsockname()[1]
+
+          web_port = free_port()
+          smtp_port = free_port()
+          config = Path("supabase/config.toml")
+          config.write_text(
+              config.read_text()
+              + f"\\n[local_smtp]\\nenabled = true\\nport = {web_port}\\nsmtp_port = {smtp_port}\\n"
+          )
+          print(f"Configured isolated local SMTP ports: {web_port}, {smtp_port}")
+          PY
       - name: Start isolated local Supabase stack
         working-directory: relion-source
         run: supabase start --exclude studio,edge-runtime,logflare,vector,mailpit
