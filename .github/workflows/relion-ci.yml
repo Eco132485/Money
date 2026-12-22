@@ -52,19 +52,24 @@ jobs:
           import socket
           from pathlib import Path
 
-          def free_port():
-              with socket.socket() as sock:
+          sockets = [socket.socket(), socket.socket()]
+          try:
+              for sock in sockets:
                   sock.bind(("127.0.0.1", 0))
-                  return sock.getsockname()[1]
+              web_port, smtp_port = [sock.getsockname()[1] for sock in sockets]
+          finally:
+              for sock in sockets:
+                  sock.close()
 
-          web_port = free_port()
-          smtp_port = free_port()
           config = Path("supabase/config.toml")
-          config.write_text(
-              config.read_text()
-              + f"\\n[local_smtp]\\nenabled = true\\nport = {web_port}\\nsmtp_port = {smtp_port}\\n"
-          )
-          print(f"Configured isolated local SMTP ports: {web_port}, {smtp_port}")
+          smtp_config = chr(10).join((
+              "[local_smtp]",
+              "enabled = true",
+              f"port = {web_port}",
+              f"smtp_port = {smtp_port}",
+              "",
+          ))
+          config.write_text(config.read_text() + chr(10) + smtp_config)
           PY
       - name: Start isolated local Supabase stack
         working-directory: relion-source
